@@ -63,7 +63,7 @@ CLEAR = "clear"
 ESCALATE = "escalate"
 UNDETERMINABLE = "undeterminable"
 
-GATE_CONTRACT = (10, 0)
+GATE_CONTRACT = (11, 1)
 # Markers from this contract on state `status` (finalized/recording), `outcome` (unchanged/changed/
 # recorded) and `capture_quality` (complete/best-effort) instead of 7.0's verdict/profile/digest.
 _OUTCOME_CONTRACT = (8, 0)
@@ -523,7 +523,7 @@ def gate_row(decision: GateDecision) -> str:
 def prompt_block(decision: GateDecision) -> str:
     """TRUSTED prompt block: what the machine gate concluded from the marker."""
     lines = [
-        "Runtime Review gate profile (Garnet garnet:summary machine block, contract 7.0 to 10.x, TRUSTED — read from the "
+        "Runtime Review gate profile (Garnet garnet:summary machine block, contract 7.0 to 11.x, TRUSTED — read from the "
         "comment's garnet:summary marker, not its prose):",
         f"  Outcome: {decision.outcome.upper()} — {decision.reason}",
     ]

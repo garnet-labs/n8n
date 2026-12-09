@@ -4,8 +4,9 @@ name: Shadow dependency mirror
 # Contents, Pull requests, Actions, and Workflows write access. A PAT is
 # required for the generated push and pull_request events to trigger Actions.
 on:
-  schedule:
-    - cron: '*/30 * * * *'
+  # Paused while stamphog backend credentials and contract 11.1.0 gate support are verified.
+  # schedule:
+  #   - cron: '*/30 * * * *'
   workflow_dispatch:
     inputs:
       prs:

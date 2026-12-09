@@ -60,9 +60,18 @@ jobs:
       - name: Review API diff without checking out PR code
         if: steps.pr.outputs.ready == 'true'
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.STAMPHOG_ANTHROPIC_API_KEY }}
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY || secrets.AI_GATEWAY_API_KEY_GARNET_ORG }}
+          AI_GATEWAY_URL: ${{ secrets.AI_GATEWAY_URL }}
           PR_NUMBER: ${{ steps.pr.outputs.number }}
         run: |
+          if [ -n "${AI_GATEWAY_API_KEY:-}" ] && [ -z "${AI_GATEWAY_URL:-}" ]; then
+            export AI_GATEWAY_URL="https://ai-gateway.vercel.sh/v1"
+          fi
+          if [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -z "${AI_GATEWAY_API_KEY:-}" ]; then
+            echo "::error::No LLM credential secret configured (checked ANTHROPIC_API_KEY, STAMPHOG_ANTHROPIC_API_KEY, AI_GATEWAY_API_KEY, AI_GATEWAY_API_KEY_GARNET_ORG)."
+            exit 1
+          fi
           uv run tools/pr-approval-agent/review_pr.py "$PR_NUMBER" \
             --repo "$STAMPHOG_REPOSITORY" --output-json "$RUNNER_TEMP/review.json"
       - name: Publish current-head verdict
@@ -71,6 +80,10 @@ jobs:
           PR_NUMBER: ${{ steps.pr.outputs.number }}
           EXPECTED_HEAD: ${{ steps.pr.outputs.head }}
         run: |
+          if [ ! -f "$RUNNER_TEMP/review.json" ]; then
+            echo "No review.json produced; skipping verdict publish."
+            exit 0
+          fi
           python3 .github/merge-gate/pr_context.py publish \
             "$PR_NUMBER" "$EXPECTED_HEAD" "$RUNNER_TEMP/review.json"
       - name: Upload verdict
