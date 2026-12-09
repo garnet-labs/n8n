@@ -159,9 +159,41 @@ def test_baseline_equal_to_head_is_ineligible() -> None:
 
 
 def test_newer_contract_than_the_gate_is_undeterminable() -> None:
-    decision = evaluate(marker_body(contract="8.1.0"), HEAD, [], CONFIG)
+    decision = evaluate(marker_body(contract="12.0.0"), HEAD, [], CONFIG)
     assert decision.outcome == UNDETERMINABLE
-    assert "newer than the 7.0 rules" in decision.reason
+    assert "newer than the 11.1 rules" in decision.reason
+
+
+def test_contract_11_1_complete_unchanged_clears_deps_toolchain() -> None:
+    body = (
+        '<!-- garnet:summary {"contract":"11.1.0","commit":"'
+        + HEAD
+        + '","previous":"'
+        + PREV
+        + '","scope":"pr-base","sincePush":null,"unattributed":0,"outcome":"unchanged",'
+        + '"status":"finalized","capture_quality":"complete","jobs":1,"changed":0,'
+        + '"added":0,"removed":0,"backgroundAdded":3,"backgroundRemoved":1,'
+        + '"vanished":0,"incomplete":0,"destinations":4} -->'
+    )
+    decision = evaluate(body, HEAD, ["deps_toolchain"], CONFIG)
+    assert decision.outcome == CLEAR
+    assert decision.cleared_denies == ["deps_toolchain"]
+
+
+def test_contract_11_1_best_effort_stays_undeterminable() -> None:
+    body = (
+        '<!-- garnet:summary {"contract":"11.1.0","commit":"'
+        + HEAD
+        + '","previous":"'
+        + PREV
+        + '","scope":"pr-base","sincePush":null,"unattributed":0,"outcome":"unchanged",'
+        + '"status":"finalized","capture_quality":"best-effort","jobs":1,"changed":0,'
+        + '"added":0,"removed":0,"backgroundAdded":3,"backgroundRemoved":1,'
+        + '"vanished":0,"incomplete":0,"destinations":4} -->'
+    )
+    decision = evaluate(body, HEAD, ["deps_toolchain"], CONFIG)
+    assert decision.outcome == UNDETERMINABLE
+    assert "capture quality is 'best-effort'" in decision.reason
 
 
 def test_missing_contract_is_undeterminable() -> None:
