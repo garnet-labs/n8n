@@ -1,0 +1,220 @@
+import { createTestingPinia } from '@pinia/testing';
+import type { FrontendModuleSettings, FrontendSettings } from '@n8n/api-types';
+import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router';
+
+import { VIEWS } from '@n8n/frontend-constants/views';
+import { useSettingsStore } from '@n8n/stores/settings.store';
+
+import { ContextModule } from './module.descriptor';
+
+const stub = { render: () => null };
+
+const permissions = vi.hoisted(() => ({ managePreferences: false }));
+
+vi.mock('@/app/utils/rbac/permissions', () => ({
+	hasPermission: () => permissions.managePreferences,
+}));
+
+// Avoid loading the views during route tests.
+const withStubs = (route: RouteRecordRaw): RouteRecordRaw =>
+	({
+		...route,
+		component: stub,
+		...(route.children && { children: route.children.map(withStubs) }),
+	}) as RouteRecordRaw;
+
+const moduleRoutes = (ContextModule.routes ?? []).map(withStubs);
+
+// `registerModuleRoutes` mounts the settings routes under `/settings`.
+const createTestRouter = () =>
+	createRouter({
+		history: createMemoryHistory(),
+		routes: [
+			{ path: '/home', name: VIEWS.HOMEPAGE, component: stub },
+			{ path: '/settings', component: stub, children: moduleRoutes },
+		],
+	});
+
+const setup = (
+	agentsActive = false,
+	moduleSettings: FrontendModuleSettings = {},
+	preferencesSwitchOn = true,
+) => {
+	createTestingPinia({ stubActions: false });
+	const settingsStore = useSettingsStore();
+	settingsStore.settings = {
+		activeModules: agentsActive ? ['skills', 'agents'] : [],
+		aiPreferences: { enabled: preferencesSwitchOn, managedByEnv: false },
+	} as unknown as FrontendSettings;
+	settingsStore.moduleSettings = moduleSettings;
+	permissions.managePreferences = false;
+};
+
+const allConsumersOff = {
+	agents: { enabled: false },
+	'instance-ai': { enabled: false },
+	mcp: { mcpAccessEnabled: false },
+} as FrontendModuleSettings;
+
+describe('ContextModule routes', () => {
+	test('opens the context page without a flag or an active module', async () => {
+		setup();
+		const router = createTestRouter();
+
+		await router.push('/settings/context');
+
+		expect(router.currentRoute.value.name).toBe(VIEWS.SETTINGS_CONTEXT);
+	});
+
+	describe('preferences', () => {
+		test.each([
+			{ 'instance-ai': { enabled: true } },
+			{ mcp: { mcpAccessEnabled: true } },
+		] as FrontendModuleSettings[])(
+			'opens the preferences page while one consumer is on: %o',
+			async (consumerOn) => {
+				setup(false, { ...allConsumersOff, ...consumerOn });
+				const router = createTestRouter();
+
+				await router.push('/settings/context/preferences');
+
+				expect(router.currentRoute.value.name).toBe(VIEWS.SETTINGS_CONTEXT_PREFERENCES);
+			},
+		);
+
+		test.each([
+			{ name: 'the switch is off', moduleSettings: { mcp: { mcpAccessEnabled: true } }, on: false },
+			{ name: 'every consumer is off', moduleSettings: allConsumersOff, on: true },
+		])('sends a member to the homepage when $name', async ({ moduleSettings, on }) => {
+			setup(false, moduleSettings as FrontendModuleSettings, on);
+			const router = createTestRouter();
+
+			await router.push('/settings/context/preferences');
+
+			expect(router.currentRoute.value.name).toBe(VIEWS.HOMEPAGE);
+		});
+
+		test('opens the preferences page for an admin while preferences are off', async () => {
+			setup(false, allConsumersOff, false);
+			permissions.managePreferences = true;
+			const router = createTestRouter();
+
+			await router.push('/settings/context/preferences');
+
+			expect(router.currentRoute.value.name).toBe(VIEWS.SETTINGS_CONTEXT_PREFERENCES);
+		});
+	});
+
+	describe('skills', () => {
+		test.each([
+			{ agents: { enabled: true } },
+			{ 'instance-ai': { enabled: true } },
+			{ mcp: { mcpAccessEnabled: true } },
+		] as FrontendModuleSettings[])(
+			'opens the skills page while one consumer is on: %o',
+			async (consumerOn) => {
+				setup(true, { ...allConsumersOff, ...consumerOn });
+				const router = createTestRouter();
+
+				await router.push('/settings/context/skills');
+
+				expect(router.currentRoute.value.name).toBe(VIEWS.SETTINGS_CONTEXT_SKILLS);
+			},
+		);
+
+		test.each<{ agentsActive: boolean; moduleSettings: FrontendModuleSettings }>([
+			{ agentsActive: true, moduleSettings: allConsumersOff },
+			{ agentsActive: true, moduleSettings: {} },
+			{
+				agentsActive: false,
+				moduleSettings: { ...allConsumersOff, agents: { enabled: true } } as FrontendModuleSettings,
+			},
+		])(
+			'redirects to the homepage (agents module active: $agentsActive, settings: $moduleSettings)',
+			async ({ agentsActive, moduleSettings }) => {
+				setup(agentsActive, moduleSettings);
+				const router = createTestRouter();
+
+				await router.push('/settings/context/skills');
+
+				expect(router.currentRoute.value.name).toBe(VIEWS.HOMEPAGE);
+			},
+		);
+	});
+
+	describe('collections', () => {
+		const limits = { maxFileSizeBytes: 1, maxFilesPerUpload: 1, maxTotalSizeBytes: 1 };
+
+		const setupKnowledge = (knowledgeActive: boolean, collectionsEnabled: boolean) => {
+			setup(false, { knowledge: { limits, collectionsEnabled } } as FrontendModuleSettings);
+			const settingsStore = useSettingsStore();
+			settingsStore.settings = {
+				...settingsStore.settings,
+				activeModules: knowledgeActive ? ['knowledge'] : [],
+			};
+		};
+
+		test('opens the collections page while collections are on', async () => {
+			setupKnowledge(true, true);
+			const router = createTestRouter();
+
+			await router.push('/settings/context/collections');
+
+			expect(router.currentRoute.value.name).toBe(VIEWS.SETTINGS_CONTEXT_COLLECTIONS);
+		});
+
+		test.each([
+			{ knowledgeActive: true, collectionsEnabled: false },
+			{ knowledgeActive: false, collectionsEnabled: true },
+		])(
+			'redirects to the homepage (knowledge module active: $knowledgeActive, collections on: $collectionsEnabled)',
+			async ({ knowledgeActive, collectionsEnabled }) => {
+				setupKnowledge(knowledgeActive, collectionsEnabled);
+				const router = createTestRouter();
+
+				await router.push('/settings/context/collections');
+
+				expect(router.currentRoute.value.name).toBe(VIEWS.HOMEPAGE);
+			},
+		);
+
+		// The settings layout stays mounted only while the collection page is under Settings.
+		// Otherwise its back link opens the collection again (KNO-424).
+		test('opens the collection page under Settings while collections are on', async () => {
+			setupKnowledge(true, true);
+			const router = createTestRouter();
+
+			await router.push('/settings/context/collections/project-1/c1');
+
+			expect(router.currentRoute.value.name).toBe(VIEWS.KNOWLEDGE_COLLECTION);
+			expect(router.currentRoute.value.params).toEqual({
+				collectionProjectId: 'project-1',
+				collectionId: 'c1',
+			});
+			expect(router.currentRoute.value.matched[0].path).toBe('/settings');
+
+			const page = router.currentRoute.value.matched.at(-1);
+			const props = page?.props.default;
+			expect(typeof props === 'function' && props(router.currentRoute.value)).toEqual({
+				projectId: 'project-1',
+				collectionId: 'c1',
+			});
+		});
+
+		test('redirects the collection page to the homepage while collections are off', async () => {
+			setupKnowledge(true, false);
+			const router = createTestRouter();
+
+			await router.push('/settings/context/collections/project-1/c1');
+
+			expect(router.currentRoute.value.name).toBe(VIEWS.HOMEPAGE);
+		});
+	});
+
+	it('lists no custom middleware, so the initializer does not gate it on a backend module', () => {
+		for (const route of ContextModule.routes ?? []) {
+			expect(route.meta?.middleware).toEqual(['authenticated']);
+			expect(route.meta?.telemetry?.pageCategory).toBe('settings');
+		}
+	});
+});
