@@ -130,6 +130,11 @@ export class SkillAdapter extends SkillPort {
 		};
 	}
 
+	async liveVersions(projectId: string, skillIds: string[]): Promise<Map<string, string>> {
+		if (!this.skillsActive || skillIds.length === 0) return new Map();
+		return await this.skillService.liveVersionsForMcpServer(projectId, skillIds);
+	}
+
 	/** Only the skills of the server. A skill id that is not one of them reads nothing. */
 	private sourceFor(projectId: string, skillIds: string[]): McpSkillSource {
 		const onServer = new Set(skillIds);

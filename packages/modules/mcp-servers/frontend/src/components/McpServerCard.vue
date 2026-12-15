@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import type { McpServerListItem } from '@n8n/api-types';
-import { N8nActionDropdown, N8nCard, N8nText, type ActionDropdownItem } from '@n8n/design-system';
+import {
+	N8nActionDropdown,
+	N8nBadge,
+	N8nCard,
+	N8nStatusDot,
+	N8nText,
+	type ActionDropdownItem,
+} from '@n8n/design-system';
 import { useI18n } from '@n8n/i18n';
 import { computed } from 'vue';
 import { RouterLink, type RouteLocationRaw } from 'vue-router';
 
+import { isMcpServerPreviewAndPublishEnabled } from '../mcp-servers.permissions';
 import McpServerItemsPill from './McpServerItemsPill.vue';
 
 // The card shows no project label and no icon. Builders cannot choose an icon yet.
@@ -38,6 +46,18 @@ const connectionsLabel = computed(() => {
 		: i18n.baseText('mcpServers.card.connected', { interpolate: { count: String(count) } });
 });
 
+const showPublishBadge = computed(
+	() => isMcpServerPreviewAndPublishEnabled() && props.server.status === 'published',
+);
+
+const publishBadgeLabel = computed(() =>
+	i18n.baseText(
+		props.server.hasPendingChanges
+			? 'mcpServers.card.changesToPublish'
+			: 'mcpServers.card.published',
+	),
+);
+
 function onAction(action: CardAction) {
 	if (action === 'open') emit('open');
 	if (action === 'copy-share-link') emit('copyShareLink');
@@ -52,13 +72,26 @@ function onAction(action: CardAction) {
 				<N8nText tag="h2" bold :class="$style.name" data-test-id="mcp-server-card-name">
 					{{ server.name }}
 				</N8nText>
-				<div :class="$style.actions" data-test-id="mcp-server-card-actions" @click.stop.prevent>
-					<N8nActionDropdown
-						:items="actions"
-						:aria-label="i18n.baseText('mcpServers.server.menu')"
-						placement="bottom-end"
-						@select="onAction"
-					/>
+				<div :class="$style.headerRight">
+					<N8nBadge
+						v-if="showPublishBadge"
+						:class="$style.publishBadge"
+						:data-state="server.hasPendingChanges ? 'changes-to-publish' : 'published'"
+						data-test-id="mcp-server-card-publish-badge"
+					>
+						<template #leading>
+							<N8nStatusDot :variant="server.hasPendingChanges ? 'warning' : 'success'" />
+						</template>
+						{{ publishBadgeLabel }}
+					</N8nBadge>
+					<div :class="$style.actions" data-test-id="mcp-server-card-actions" @click.stop.prevent>
+						<N8nActionDropdown
+							:items="actions"
+							:aria-label="i18n.baseText('mcpServers.server.menu')"
+							placement="bottom-end"
+							@select="onAction"
+						/>
+					</div>
 				</div>
 			</template>
 			<N8nText size="small" color="text-light" :class="$style.description">
@@ -122,6 +155,17 @@ function onAction(action: CardAction) {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+
+.headerRight {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing--2xs);
+	flex-shrink: 0;
+}
+
+.publishBadge {
+	gap: var(--spacing--3xs);
 }
 
 .actions,

@@ -147,4 +147,10 @@ export abstract class WorkflowToolPort {
 		input: unknown,
 		options: WorkflowToolRunOptions,
 	): Promise<WorkflowToolRunResult>;
+
+	/**
+	 * The live published version id (`activeVersionId`) of each requested workflow owned by the
+	 * project. Workflows that are archived, not published, or owned by another project are left out.
+	 */
+	abstract liveVersions(projectId: string, workflowIds: string[]): Promise<Map<string, string>>;
 }

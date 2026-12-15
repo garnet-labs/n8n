@@ -52,24 +52,39 @@ export class McpServerVersionRepository {
 			.findOneBy(McpServerVersion, { id: versionId, serverId });
 	}
 
+	/** The next sequential version number for the server (`MAX(number) + 1`, or `1` before the first publish). */
+	async nextNumber(serverId: string, ctx: OperationContext = {}): Promise<number> {
+		const row = await this.table
+			.managerFor(ctx)
+			.createQueryBuilder(McpServerVersion, 'version')
+			.select('MAX(version.number)', 'max')
+			.where('version.serverId = :serverId', { serverId })
+			.getRawOne<{ max: string | number | null }>();
+		return Number(row?.max ?? 0) + 1;
+	}
+
 	/**
-	 * Gives the version the next number of its server. The caller holds the lock on the server
-	 * row, and the unique index on the server and the number refuses a parallel publish.
+	 * Gives the version the next number of its server, and optionally sets its label. The caller
+	 * holds the lock on the server row, and the unique index on the server and the number refuses
+	 * a parallel publish.
 	 */
 	async assignNextNumber(
 		serverId: string,
 		versionId: string,
 		ctx: OperationContext = {},
+		label?: { name: string; description: string | null },
 	): Promise<number> {
 		const manager = this.table.managerFor(ctx);
-		const row = await manager
-			.createQueryBuilder(McpServerVersion, 'version')
-			.select('MAX(version.number)', 'max')
-			.where('version.serverId = :serverId', { serverId })
-			.getRawOne<{ max: string | number | null }>();
-		const next = Number(row?.max ?? 0) + 1;
-		// eslint-disable-next-line id-denylist -- the version number of the spec
-		await manager.update(McpServerVersion, { id: versionId, serverId }, { number: next });
+		const next = await this.nextNumber(serverId, ctx);
+		await manager.update(
+			McpServerVersion,
+			{ id: versionId, serverId },
+			{
+				// eslint-disable-next-line id-denylist -- the version number of the spec
+				number: next,
+				...(label ? { labelName: label.name, labelDescription: label.description } : {}),
+			},
+		);
 		return next;
 	}
 

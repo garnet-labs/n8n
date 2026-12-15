@@ -1,4 +1,4 @@
-import { RESOURCES } from '@/constants.ee';
+import { PERSONAL_SPACE_PUBLISHING_SETTING, RESOURCES } from '@/constants.ee';
 import {
 	GLOBAL_CUSTOM_ROLE_SCOPE_GROUPS,
 	PROJECT_CUSTOM_ROLE_OPERATIONS,
@@ -6,7 +6,7 @@ import {
 import { GLOBAL_SCOPE_MAP, PROJECT_SCOPE_MAP } from '@/roles/role-maps.ee';
 import { scopeInformation } from '@/scope-information';
 
-const projectScopes = [
+const personalProjectScopes = [
 	'mcpServer:create',
 	'mcpServer:read',
 	'mcpServer:update',
@@ -15,6 +15,8 @@ const projectScopes = [
 	'mcpServer:connect',
 ];
 
+const projectScopes = [...personalProjectScopes, 'mcpServer:publish'];
+
 const allScopes = [...projectScopes, 'mcpServer:manage'];
 
 const mcpServerScopesOf = (scopes: string[]) =>
@@ -22,18 +24,25 @@ const mcpServerScopesOf = (scopes: string[]) =>
 
 /** Custom MCP servers: builders manage servers in a project, and members connect AI clients. */
 describe('mcpServer scopes', () => {
-	it('offer the default operations, connect, and manage', () => {
+	it('offer the default operations, connect, publish, and manage', () => {
 		expect([...RESOURCES.mcpServer].sort()).toEqual(
-			['connect', 'create', 'delete', 'list', 'manage', 'read', 'update'].sort(),
+			['connect', 'create', 'delete', 'list', 'manage', 'publish', 'read', 'update'].sort(),
 		);
 	});
 
-	it.each(['project:admin', 'project:personalOwner', 'project:editor'] as const)(
+	it.each(['project:admin', 'project:editor'] as const)(
 		'are granted in full to %s without the global manage scope',
 		(role) => {
 			expect(mcpServerScopesOf(PROJECT_SCOPE_MAP[role])).toEqual([...projectScopes].sort());
 		},
 	);
+
+	it('gate mcpServer:publish in personal projects through the personal space publishing policy', () => {
+		expect(mcpServerScopesOf(PROJECT_SCOPE_MAP['project:personalOwner'])).toEqual(
+			[...personalProjectScopes].sort(),
+		);
+		expect(PERSONAL_SPACE_PUBLISHING_SETTING.scopes).toContain('mcpServer:publish');
+	});
 
 	it('let project viewers read, list, and connect', () => {
 		expect(mcpServerScopesOf(PROJECT_SCOPE_MAP['project:viewer'])).toEqual(
@@ -58,7 +67,7 @@ describe('mcpServer scopes', () => {
 
 	it('show in the custom role editors with labels', () => {
 		expect([...PROJECT_CUSTOM_ROLE_OPERATIONS.mcpServer].sort()).toEqual(
-			['connect', 'create', 'delete', 'list', 'read', 'update'].sort(),
+			['connect', 'create', 'delete', 'list', 'publish', 'read', 'update'].sort(),
 		);
 		expect(GLOBAL_CUSTOM_ROLE_SCOPE_GROUPS.mcpServer).toEqual({
 			View: ['mcpServer:list', 'mcpServer:read'],
@@ -67,6 +76,7 @@ describe('mcpServer scopes', () => {
 				'mcpServer:read',
 				'mcpServer:create',
 				'mcpServer:update',
+				'mcpServer:publish',
 				'mcpServer:delete',
 			],
 		});

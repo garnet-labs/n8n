@@ -38,6 +38,7 @@ export type McpServerRecord = {
 	deletedAt: Date | null;
 	draftVersionId: string;
 	publishedVersionId: string | null;
+	publishedVersionNumber: number | null;
 	previewAccess: McpServerPreviewAccess;
 	versionId: string;
 	versionNumber: number | null;
@@ -73,7 +74,11 @@ export type McpServerWithProject = { server: McpServerRecord; project: McpServer
  */
 export type McpServerSlugStatus = 'free' | 'taken' | 'reserved';
 
-function toRecord(server: McpServer, version: McpServerVersion): McpServerRecord {
+function toRecord(
+	server: McpServer,
+	version: McpServerVersion,
+	publishedVersionNumber: number | null,
+): McpServerRecord {
 	if (server.draftVersionId === null) {
 		// The insert sets the draft in the same transaction, so a committed row always has one.
 		throw new UnexpectedError('MCP server has no draft version', {
@@ -89,6 +94,7 @@ function toRecord(server: McpServer, version: McpServerVersion): McpServerRecord
 		deletedAt: server.deletedAt,
 		draftVersionId: server.draftVersionId,
 		publishedVersionId: server.publishedVersionId,
+		publishedVersionNumber,
 		previewAccess: server.previewAccess,
 		versionId: version.id,
 		versionNumber: version.number,
@@ -273,6 +279,40 @@ export class McpServerRepository {
 	}
 
 	/**
+	 * Conditional fence for publishing `version`: moves `publishedVersionId` to `version.id` only
+	 * when the server is not deleted, its draft is still `version.id`, and `version.id` is not
+	 * already the published version. Returns `false` if another save or publish won the race.
+	 */
+	async publishDraft(
+		serverId: string,
+		version: Pick<McpServerVersion, 'id' | 'name' | 'slug' | 'description'>,
+		ctx: OperationContext = {},
+	): Promise<boolean> {
+		try {
+			const result = await this.table
+				.managerFor(ctx)
+				.createQueryBuilder()
+				.update(McpServer)
+				.set({
+					publishedVersionId: version.id,
+					name: version.name,
+					slug: version.slug,
+					description: version.description,
+					updatedAt: new Date(),
+				})
+				.where(
+					'id = :serverId AND deletedAt IS NULL AND draftVersionId = :versionId AND (publishedVersionId IS NULL OR publishedVersionId <> :versionId)',
+					{ serverId, versionId: version.id },
+				)
+				.execute();
+			return result.affected === 1;
+		} catch (error) {
+			if (isUniqueConstraintError(error)) throw new McpServerUrlReservedError();
+			throw error;
+		}
+	}
+
+	/**
 	 * Makes `version` the published version. Also writes its name, slug, and description to the
 	 * deprecated copy on the server row.
 	 */
@@ -400,7 +440,17 @@ export class McpServerRepository {
 		pointer: McpServerPointer,
 		ctx: OperationContext = {},
 	): Promise<McpServerRecord[]> {
-		const versionIds = servers.flatMap((server) => pointerOf(server, pointer) ?? []);
+		const versionIds = [
+			...new Set(
+				servers.flatMap((server) => {
+					const ids: string[] = [];
+					const target = pointerOf(server, pointer);
+					if (target) ids.push(target);
+					if (server.publishedVersionId) ids.push(server.publishedVersionId);
+					return ids;
+				}),
+			),
+		];
 		if (versionIds.length === 0) return [];
 		const versions = await this.table
 			.managerFor(ctx)
@@ -408,7 +458,11 @@ export class McpServerRepository {
 		const byId = new Map(versions.map((version) => [version.id, version]));
 		return servers.flatMap((server) => {
 			const version = byId.get(pointerOf(server, pointer) ?? '');
-			return version ? [toRecord(server, version)] : [];
+			if (!version) return [];
+			const publishedVersion = server.publishedVersionId
+				? byId.get(server.publishedVersionId)
+				: undefined;
+			return [toRecord(server, version, publishedVersion?.number ?? null)];
 		});
 	}
 

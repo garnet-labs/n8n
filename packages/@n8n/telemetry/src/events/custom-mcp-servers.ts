@@ -455,6 +455,34 @@ export const CUSTOM_MCP_SERVERS_TELEMETRY = defineTelemetryEvents({
 			...builderSource,
 		}),
 	},
+	USER_PUBLISHED_CUSTOM_MCP_SERVER: {
+		name: 'User published custom MCP server',
+		description: 'A builder published a draft of a custom MCP server as the next version.',
+		properties: z.object({
+			server_id: serverId,
+			project_id: z.string().describe('Project ID that owns the custom MCP server'),
+			user_id: userId,
+			version_number: z
+				.number()
+				.int()
+				.min(1)
+				.describe('Sequential version number assigned to this publish'),
+			capability_count: z
+				.number()
+				.int()
+				.min(0)
+				.describe('Number of capabilities on the published version'),
+			changed_capability_count: z
+				.number()
+				.int()
+				.min(0)
+				.describe('Number of capabilities added, changed, or removed since the last publish'),
+			first_publish: z
+				.boolean()
+				.describe('True when the server had no published version before this publish'),
+			...builderSource,
+		}),
+	},
 	CUSTOM_MCP_SERVER_BUILDER_ACTION_FAILED: {
 		name: 'Custom MCP server builder action failed',
 		description:
@@ -466,6 +494,7 @@ export const CUSTOM_MCP_SERVERS_TELEMETRY = defineTelemetryEvents({
 					'update_server',
 					'change_url',
 					'delete_server',
+					'publish_server',
 					'add_tool',
 					'update_tool',
 					'remove_tool',

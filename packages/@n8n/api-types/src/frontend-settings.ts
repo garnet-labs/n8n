@@ -387,6 +387,8 @@ export type FrontendModuleSettings = {
 	'mcp-servers'?: {
 		/** Whether an instance admin allows custom MCP servers on this instance. */
 		enabled: boolean;
+		/** Whether the draft, preview, and publish flow is turned on. */
+		previewAndPublish?: boolean;
 	};
 
 	skills?: {

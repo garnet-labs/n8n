@@ -15,6 +15,7 @@ import {
 	type McpServerToolDraftResponse,
 	type McpServerToolKind,
 	type McpServerToolResponse,
+	type McpServerToolUnpublishedChange,
 	type McpServerWorkflowToolDraftResponse,
 	type McpServerWorkflowUnavailableReason,
 	type UpdateMcpServerToolDto,
@@ -52,6 +53,7 @@ import {
 	type WorkflowToolRefusal,
 } from '../ports/workflow-tool.port';
 import { classifyMcpServerBuilderError } from '../utils/mcp-server-builder-error';
+import { unpublishedChangesByToolKey } from '../utils/mcp-server-changeset';
 import type {
 	McpServerActor,
 	McpServerBuilderAction,
@@ -155,6 +157,7 @@ function isId(value: string): boolean {
 function toToolResponse(
 	tool: McpServerTool,
 	brokenReason: McpServerToolBrokenReason | null,
+	unpublishedChange?: McpServerToolUnpublishedChange,
 ): McpServerToolResponse {
 	const node = tool.kind === 'node' ? readNodeTool(tool.toolData) : null;
 	return {
@@ -168,6 +171,7 @@ function toToolResponse(
 		position: tool.position,
 		brokenReason,
 		...(node && { nodeName: node.name, nodeType: node.nodeType }),
+		...(unpublishedChange && { unpublishedChange }),
 		createdAt: tool.createdAt.toISOString(),
 		updatedAt: tool.updatedAt.toISOString(),
 	};
@@ -177,8 +181,9 @@ function toToolResponse(
 function toSkillResponse(
 	tool: McpServerTool,
 	check: SkillCheck | undefined,
+	unpublishedChange?: McpServerToolUnpublishedChange,
 ): McpServerToolResponse {
-	const response = toToolResponse(tool, null);
+	const response = toToolResponse(tool, null, unpublishedChange);
 	const skillId = tool.targetId ?? '';
 	if (!check || !check.available) {
 		return {
@@ -253,6 +258,7 @@ export class McpServerToolsService {
 	async listTools(projectId: string, serverId: string): Promise<McpServerToolResponse[]> {
 		const server = await this.findServer(projectId, serverId);
 		const tools = await this.tools.listByVersion(server.versionId);
+		const unpublishedChanges = await this.unpublishedChangesFor(server, tools);
 		const skillChecks = await this.checkSkills(projectId, tools);
 		// Each check loads a published workflow version, so a large server checks a few at a time.
 		const responses: McpServerToolResponse[] = [];
@@ -260,15 +266,27 @@ export class McpServerToolsService {
 			const batch = tools.slice(i, i + CHECK_BATCH_SIZE);
 			responses.push(
 				...(await Promise.all(
-					batch.map(async (tool) =>
-						tool.kind === 'skill'
-							? toSkillResponse(tool, skillChecks.get(tool.targetId ?? ''))
-							: toToolResponse(tool, await this.brokenReason(projectId, tool)),
-					),
+					batch.map(async (tool) => {
+						const change = unpublishedChanges.get(tool.key);
+						return tool.kind === 'skill'
+							? toSkillResponse(tool, skillChecks.get(tool.targetId ?? ''), change)
+							: toToolResponse(tool, await this.brokenReason(projectId, tool), change);
+					}),
 				)),
 			);
 		}
 		return responses;
+	}
+
+	private async unpublishedChangesFor(
+		server: McpServerRecord,
+		draftTools: McpServerTool[],
+	): Promise<Map<string, McpServerToolUnpublishedChange>> {
+		if (server.publishedVersionId === server.draftVersionId) return new Map();
+		const publishedTools = server.publishedVersionId
+			? await this.tools.listByVersion(server.publishedVersionId)
+			: null;
+		return unpublishedChangesByToolKey(draftTools, publishedTools);
 	}
 
 	/** One check for every skill of the server. */

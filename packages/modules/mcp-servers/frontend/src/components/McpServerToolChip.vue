@@ -1,7 +1,12 @@
 <script setup lang="ts">
-import type { McpServerToolKind, McpServerToolResponse } from '@n8n/api-types';
+import type {
+	McpServerToolKind,
+	McpServerToolResponse,
+	McpServerToolUnpublishedChange,
+} from '@n8n/api-types';
 import { N8nIcon, N8nSpinner, N8nText, N8nTooltip, type IconName } from '@n8n/design-system';
 import { capabilities, capabilityRegistry, componentRegistry } from '@n8n/frontend-module-sdk';
+import { useI18n } from '@n8n/i18n';
 import { computed, onMounted } from 'vue';
 
 // One tool chip inside a Capabilities chip row, matching AgentChipButton in the agent builder.
@@ -14,17 +19,22 @@ const props = withDefaults(
 		highlighted?: boolean;
 		/** Reasons shown in the warning tooltip when the tool needs attention. */
 		warningReasons?: string[];
+		/** Set when the capability was added or changed since the last publish. */
+		unpublishedChange?: McpServerToolUnpublishedChange;
 	}>(),
 	{
 		drafting: false,
 		highlighted: false,
 		warningReasons: () => [],
+		unpublishedChange: undefined,
 	},
 );
 
 const emit = defineEmits<{
 	click: [];
 }>();
+
+const i18n = useI18n();
 
 const KIND_ICONS: Record<McpServerToolKind, IconName> = {
 	workflow: 'workflow',
@@ -50,6 +60,18 @@ onMounted(() => {
 		.catch(() => undefined);
 });
 const hasWarning = computed(() => !props.drafting && props.warningReasons.length > 0);
+const showUnpublishedIcon = computed(
+	() => !props.drafting && props.unpublishedChange !== undefined,
+);
+const unpublishedChangeDetail = computed(() => {
+	if (props.unpublishedChange === 'added') {
+		return i18n.baseText('mcpServers.tools.chip.addedSinceLastPublish');
+	}
+	if (props.unpublishedChange === 'changed') {
+		return i18n.baseText('mcpServers.tools.chip.changedSinceLastPublish');
+	}
+	return '';
+});
 </script>
 
 <template>
@@ -85,6 +107,19 @@ const hasWarning = computed(() => !props.drafting && props.warningReasons.length
 				<N8nText size="small" color="text-dark" :class="$style.text">
 					{{ tool.toolName }}
 				</N8nText>
+				<N8nTooltip v-if="showUnpublishedIcon" placement="top">
+					<span
+						:class="$style.unpublishedIcon"
+						:data-unpublished-change="unpublishedChange"
+						data-test-id="mcp-tool-chip-unpublished"
+					>
+						<N8nIcon icon="pencil" :size="12" />
+					</span>
+					<template #content>
+						<div>{{ i18n.baseText('mcpServers.tools.chip.notPublishedYet') }}</div>
+						<div>{{ unpublishedChangeDetail }}</div>
+					</template>
+				</N8nTooltip>
 				<N8nIcon
 					v-if="hasWarning"
 					icon="triangle-alert"
@@ -165,6 +200,13 @@ const hasWarning = computed(() => !props.drafting && props.warningReasons.length
 	font-size: var(--font-size--sm);
 	font-weight: var(--font-weight--medium);
 	padding-inline-end: var(--spacing--4xs);
+}
+
+.unpublishedIcon {
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+	color: var(--text-color--subtle);
 }
 
 .warningIcon {

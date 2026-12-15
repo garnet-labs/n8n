@@ -85,4 +85,10 @@ export abstract class SkillPort {
 		skillIds: string[],
 		uri: string,
 	): Promise<{ skillId: string; isSkillMd: boolean; contents: SkillFileContents } | null>;
+
+	/**
+	 * The latest version id of each requested skill that the project can serve. Skills that are
+	 * deleted or belong to another project are left out.
+	 */
+	abstract liveVersions(projectId: string, skillIds: string[]): Promise<Map<string, string>>;
 }

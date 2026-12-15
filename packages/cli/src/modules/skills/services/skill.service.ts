@@ -579,6 +579,21 @@ export class SkillService {
 		);
 	}
 
+	/** The latest version id of each skill that a custom MCP server of `projectId` can serve. */
+	async liveVersionsForMcpServer(
+		projectId: string,
+		skillIds: string[],
+	): Promise<Map<string, string>> {
+		const ids = [...new Set(skillIds)];
+		if (ids.length === 0) return new Map();
+		const skills = await this.skillRepository.findByIds(ids);
+		const servableIds = skills
+			.filter((skill) => isServableBy(skill, projectId))
+			.map((skill) => skill.id);
+		if (servableIds.length === 0) return new Map();
+		return await this.skillRepository.findLatestVersionIds(servableIds);
+	}
+
 	/**
 	 * The skills of the project and the instance skills, by name, for the skill picker of a server.
 	 * The skills of the project are left out when `user` cannot read them.

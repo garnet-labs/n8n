@@ -21,6 +21,8 @@ export const CUSTOM_MCP_SERVERS_FLAG_VARIANT = 'test';
 export const MCP_SERVER_NAME_MAX_LENGTH = 128;
 export const MCP_SERVER_SLUG_MAX_LENGTH = 64;
 export const MCP_SERVER_DESCRIPTION_MAX_LENGTH = 2000;
+export const MCP_SERVER_VERSION_NAME_MAX_LENGTH = 128;
+export const MCP_SERVER_VERSION_DESCRIPTION_MAX_LENGTH = 2048;
 export const MCP_SERVER_TOOL_NAME_MAX_LENGTH = 64;
 export const MCP_SERVER_TOOL_DESCRIPTION_MAX_LENGTH = 2000;
 export const MCP_SERVER_TOOL_INPUT_DESCRIPTION_MAX_LENGTH = 1000;
@@ -295,6 +297,20 @@ export type McpServerConnectRefusal = z.infer<typeof mcpServerConnectRefusalSche
  */
 export const mcpServerDraftVersionIdSchema = z.guid();
 
+export const mcpServerPublishStatusSchema = z.enum(['unpublished', 'published']);
+export type McpServerPublishStatus = z.infer<typeof mcpServerPublishStatusSchema>;
+
+export const mcpServerVersionNameSchema = z
+	.string()
+	.trim()
+	.min(1)
+	.max(MCP_SERVER_VERSION_NAME_MAX_LENGTH);
+
+export const mcpServerVersionDescriptionSchema = z
+	.string()
+	.trim()
+	.max(MCP_SERVER_VERSION_DESCRIPTION_MAX_LENGTH);
+
 export const mcpServerSchema = z.object({
 	id: z.guid(),
 	projectId: z.string(),
@@ -305,6 +321,12 @@ export const mcpServerSchema = z.object({
 	description: z.string(),
 	/** The version that the editor shows. Each save moves it. */
 	draftVersionId: mcpServerDraftVersionIdSchema,
+	/** Whether the server has a live published version. */
+	status: mcpServerPublishStatusSchema,
+	/** Whether the draft differs from the published version (always true when unpublished). */
+	hasPendingChanges: z.boolean(),
+	/** The number of the published version (1, 2, 3...), or null when not published. */
+	publishedVersionNumber: z.number().int().positive().nullable(),
 	createdAt: isoDateTime(),
 	updatedAt: isoDateTime(),
 });
@@ -357,6 +379,13 @@ export const mcpServerSlugAvailabilitySchema = z.object({
 });
 export type McpServerSlugAvailability = z.infer<typeof mcpServerSlugAvailabilitySchema>;
 
+export const mcpServerCapabilityChangeKindSchema = z.enum(['added', 'removed', 'changed']);
+export type McpServerCapabilityChangeKind = z.infer<typeof mcpServerCapabilityChangeKindSchema>;
+
+/** Whether a tool in the draft was added or changed since the last publish. */
+export const mcpServerToolUnpublishedChangeSchema = z.enum(['added', 'changed']);
+export type McpServerToolUnpublishedChange = z.infer<typeof mcpServerToolUnpublishedChangeSchema>;
+
 /**
  * One item of a server. For a skill, `targetId` is the skill id, and `toolName` and `description`
  * are the name and the description of the skill. A skill keeps its own text.
@@ -373,10 +402,62 @@ export const mcpServerToolSchema = z.object({
 	brokenReason: mcpServerToolBrokenReasonSchema.nullable(),
 	nodeName: z.string().optional(),
 	nodeType: z.string().optional(),
+	/** Present when the capability was added or changed since the last publish. */
+	unpublishedChange: mcpServerToolUnpublishedChangeSchema.optional(),
 	createdAt: isoDateTime(),
 	updatedAt: isoDateTime(),
 });
 export type McpServerToolResponse = z.infer<typeof mcpServerToolSchema>;
+
+/** Before and after values of one server field in a publish changeset. `before` is null on the first publish. */
+export const mcpServerFieldChangeSchema = z.object({
+	before: z.string().nullable(),
+	after: z.string(),
+});
+export type McpServerFieldChange = z.infer<typeof mcpServerFieldChangeSchema>;
+
+/** One capability that was added, removed, or changed between the published version and the draft. */
+export const mcpServerCapabilityChangeSchema = z.object({
+	/** Stable tool key across versions. */
+	id: z.guid(),
+	kind: mcpServerToolKindSchema,
+	change: mcpServerCapabilityChangeKindSchema,
+	/** Current tool name (or the previous name when `change` is `removed`). */
+	toolName: z.string(),
+	/** Previous tool name when renamed, otherwise null. */
+	previousToolName: z.string().nullable(),
+});
+export type McpServerCapabilityChange = z.infer<typeof mcpServerCapabilityChangeSchema>;
+
+/** A workflow or agent of the draft that is not published or cannot be called, so publish stays off. */
+export const mcpServerPublishBlockerSchema = z.object({
+	toolId: z.guid(),
+	kind: z.enum(['workflow', 'agent']),
+	targetId: z.string().nullable(),
+	toolName: z.string(),
+	sourceName: z.string().nullable(),
+	reason: mcpServerToolBrokenReasonSchema,
+});
+export type McpServerPublishBlocker = z.infer<typeof mcpServerPublishBlockerSchema>;
+
+/** Comparison of the current draft with the published version, plus blockers and the draft version id. */
+export const mcpServerChangesetSchema = z.object({
+	draftVersionId: mcpServerDraftVersionIdSchema,
+	isFirstPublish: z.boolean(),
+	nextVersionNumber: z.number().int().positive(),
+	hasChanges: z.boolean(),
+	name: mcpServerFieldChangeSchema,
+	slug: mcpServerFieldChangeSchema,
+	description: mcpServerFieldChangeSchema,
+	capabilities: z.object({
+		node: z.array(mcpServerCapabilityChangeSchema),
+		skill: z.array(mcpServerCapabilityChangeSchema),
+		workflow: z.array(mcpServerCapabilityChangeSchema),
+		agent: z.array(mcpServerCapabilityChangeSchema),
+	}),
+	blockers: z.array(mcpServerPublishBlockerSchema),
+});
+export type McpServerChangeset = z.infer<typeof mcpServerChangesetSchema>;
 
 export const mcpServerToolFieldTypeSchema = z.enum([
 	'string',
@@ -775,6 +856,8 @@ export const MCP_SERVER_ACTION_SCOPES = {
 	read: 'mcpServer:read',
 	update: 'mcpServer:update',
 	delete: 'mcpServer:delete',
+	changeset: 'mcpServer:read',
+	publish: 'mcpServer:publish',
 	// The workflow picker and every tool change are a change of the server.
 	toolCandidates: 'mcpServer:update',
 	readTool: 'mcpServer:read',

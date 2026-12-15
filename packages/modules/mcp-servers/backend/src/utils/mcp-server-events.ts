@@ -35,6 +35,7 @@ export type McpServerBuilderAction =
 	| 'update_server'
 	| 'change_url'
 	| 'delete_server'
+	| 'publish_server'
 	| 'add_tool'
 	| 'update_tool'
 	| 'remove_tool';
@@ -89,6 +90,15 @@ export interface McpServerEventMap {
 		projectId: string;
 		serverAgeSeconds: number;
 		toolCount: number;
+	};
+	'mcp-server-published': McpServerActor & {
+		serverId: string;
+		projectId: string;
+		versionId: string;
+		versionNumber: number;
+		capabilityCount: number;
+		changedCapabilityCount: number;
+		isFirstPublish: boolean;
 	};
 	'mcp-server-tool-added': McpServerActor & {
 		serverId: string;

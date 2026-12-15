@@ -5,6 +5,7 @@ import type {
 	DraftMcpServerAgentToolDto,
 	McpServerAgentToolCandidate,
 	McpServerBlockResponse,
+	McpServerChangeset,
 	McpServerConnectionsResponse,
 	McpServerDetailResponse,
 	McpServerListItem,
@@ -27,6 +28,7 @@ import type {
 	McpServerToolResponse,
 	McpServerWorkflowToolDraftResponse,
 	McpServersSettingsDto,
+	PublishMcpServerDto,
 	UpdateMcpServerDto,
 	UpdateMcpServerNodeToolDto,
 	UpdateMcpServerToolDto,
@@ -93,6 +95,28 @@ export async function deleteMcpServer(
 	serverId: string,
 ): Promise<void> {
 	await makeRestApiRequest(context, 'DELETE', `/projects/${projectId}/mcp-servers/${serverId}`);
+}
+
+export async function getMcpServerChangeset(
+	context: IRestApiContext,
+	projectId: string,
+	serverId: string,
+): Promise<McpServerChangeset> {
+	return await makeRestApiRequest(context, 'GET', `${serverPath(projectId, serverId)}/changeset`);
+}
+
+export async function publishMcpServer(
+	context: IRestApiContext,
+	projectId: string,
+	serverId: string,
+	body: PublishMcpServerDto,
+): Promise<McpServerResponse> {
+	return await makeRestApiRequest(
+		context,
+		'POST',
+		`${serverPath(projectId, serverId)}/publish`,
+		body,
+	);
 }
 
 export async function listToolCandidates(

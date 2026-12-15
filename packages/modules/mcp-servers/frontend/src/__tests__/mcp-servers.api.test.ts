@@ -5,11 +5,13 @@ import {
 	checkMcpServerSlug,
 	draftTool,
 	draftWorkflowTool,
+	getMcpServerChangeset,
 	getMcpServerPublicShare,
 	getMcpServerShare,
 	getMcpServersSettings,
 	getToolDetail,
 	listMcpServerToolCalls,
+	publishMcpServer,
 	trackMcpServerPublicShareClick,
 	updateMcpServersSettings,
 } from '../mcp-servers.api';
@@ -166,6 +168,33 @@ describe('tool call log request', () => {
 				sortDirection: 'asc',
 				limit: 25,
 				offset: 0,
+			},
+		);
+	});
+});
+
+describe('publish requests', () => {
+	it('requests GET changeset and POST publish on the server route', async () => {
+		await getMcpServerChangeset(context, 'project-1', 'server-1');
+		expect(makeRestApiRequest).toHaveBeenLastCalledWith(
+			context,
+			'GET',
+			'/projects/project-1/mcp-servers/server-1/changeset',
+		);
+
+		await publishMcpServer(context, 'project-1', 'server-1', {
+			draftVersionId: '0190a8d6-4a2e-7000-8000-0000000000d1',
+			name: 'Add post_to_slack',
+			description: 'Added: post_to_slack',
+		});
+		expect(makeRestApiRequest).toHaveBeenLastCalledWith(
+			context,
+			'POST',
+			'/projects/project-1/mcp-servers/server-1/publish',
+			{
+				draftVersionId: '0190a8d6-4a2e-7000-8000-0000000000d1',
+				name: 'Add post_to_slack',
+				description: 'Added: post_to_slack',
 			},
 		);
 	});

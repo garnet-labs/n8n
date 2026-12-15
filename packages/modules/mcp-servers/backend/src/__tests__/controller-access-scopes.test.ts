@@ -2,6 +2,7 @@ import { ControllerRegistryMetadata } from '@n8n/decorators';
 import { Container } from '@n8n/di';
 
 import { McpServerAccessController } from '../controllers/mcp-server-access.controller';
+import { McpServerPublishController } from '../controllers/mcp-server-publish.controller';
 import { McpServerRuntimeController } from '../controllers/mcp-server-runtime.controller';
 import { McpServerShareController } from '../controllers/mcp-server-share.controller';
 import { McpServerToolCallsController } from '../controllers/mcp-server-tool-calls.controller';
@@ -43,6 +44,24 @@ describe('McpServerToolsController route access scopes', () => {
 			expect(route.skipAuth).toBeFalsy();
 			const expectedScope = READ_HANDLERS.has(handlerName) ? 'mcpServer:read' : 'mcpServer:update';
 			expect(route.accessScope).toEqual({ scope: expectedScope, globalOnly: false });
+		},
+	);
+});
+
+describe('McpServerPublishController route access scopes', () => {
+	const EXPECTED_SCOPES: Record<string, string> = {
+		getChangeset: 'mcpServer:read',
+		publish: 'mcpServer:publish',
+	};
+
+	it.each(routesOf(McpServerPublishController))(
+		'$handlerName is gated by its expected project-scoped mcpServer:* check',
+		({ handlerName, route }) => {
+			expect(route.skipAuth).toBeFalsy();
+			expect(route.accessScope).toEqual({
+				scope: EXPECTED_SCOPES[handlerName],
+				globalOnly: false,
+			});
 		},
 	);
 });

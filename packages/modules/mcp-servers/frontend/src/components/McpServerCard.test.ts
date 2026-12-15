@@ -11,6 +11,11 @@ import McpServerCard from './McpServerCard.vue';
 const api = vi.hoisted(() => ({ getMcpServer: vi.fn() }));
 vi.mock('../mcp-servers.api', () => api);
 
+const settings = vi.hoisted(() => ({
+	moduleSettings: { 'mcp-servers': { enabled: true, previewAndPublish: false } },
+}));
+vi.mock('@n8n/stores/settings.store', () => ({ useSettingsStore: () => settings }));
+
 const SERVER_ID = '0190a8d6-4a2e-7000-8000-000000000001';
 const LIST_PATH = '/home/mcp-servers';
 
@@ -22,6 +27,9 @@ const server: McpServerListItem = {
 	slug: 'sales-tools',
 	description: 'Pipeline numbers for the sales team',
 	draftVersionId: '0198a7a4-0000-7000-8000-00000000d1af',
+	status: 'published',
+	hasPendingChanges: false,
+	publishedVersionNumber: 1,
 	createdAt: '2026-11-24T10:00:00.000Z',
 	updatedAt: '2026-11-24T10:00:00.000Z',
 	toolCount: 1,
@@ -33,7 +41,10 @@ const blank = { render: () => null };
 const renderComponent = createComponentRenderer(McpServerCard);
 
 /** A real router, so a click that reaches the card link really changes the route. */
-async function render() {
+async function render(overrides: Partial<McpServerListItem> = {}, previewAndPublish = false) {
+	settings.moduleSettings = {
+		'mcp-servers': { enabled: true, previewAndPublish },
+	};
 	const router = createRouter({
 		history: createMemoryHistory(),
 		routes: [
@@ -50,7 +61,7 @@ async function render() {
 	await router.isReady();
 	renderComponent({
 		props: {
-			server,
+			server: { ...server, ...overrides },
 			to: { name: MCP_SERVER_VIEW, params: { projectId: 'project-1', serverId: SERVER_ID } },
 		},
 		// The shared renderer stubs `RouterLink`. This test needs the real link.
@@ -101,5 +112,25 @@ describe('McpServerCard', () => {
 
 		expect(windowOpenSpy).toHaveBeenCalledWith('/workflow/wf-1', '_blank', 'noopener,noreferrer');
 		expect(router.currentRoute.value.path).toBe(LIST_PATH);
+	});
+
+	it('shows "Published", "Changes to publish", or no badge for unpublished servers when previewAndPublish is on', async () => {
+		await render({ status: 'published', hasPendingChanges: false }, true);
+		expect(screen.getByTestId('mcp-server-card-publish-badge')).toHaveTextContent('Published');
+	});
+
+	it('shows "Changes to publish" when a published server has draft edits', async () => {
+		await render({ status: 'published', hasPendingChanges: true }, true);
+		expect(screen.getByTestId('mcp-server-card-publish-badge')).toHaveTextContent(
+			'Changes to publish',
+		);
+	});
+
+	it('shows no badge for a server that was never published', async () => {
+		await render(
+			{ status: 'unpublished', hasPendingChanges: true, publishedVersionNumber: null },
+			true,
+		);
+		expect(screen.queryByTestId('mcp-server-card-publish-badge')).not.toBeInTheDocument();
 	});
 });

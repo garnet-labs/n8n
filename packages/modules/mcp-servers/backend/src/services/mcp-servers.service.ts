@@ -30,7 +30,10 @@ import type {
 import { McpServerDraftsService } from './mcp-server-drafts.service';
 import { McpServerProtectedResource } from './mcp-server-protected-resource.service';
 
-function toResponse(server: McpServerRecord, project: McpServerProject): McpServerResponse {
+export function toMcpServerResponse(
+	server: McpServerRecord,
+	project: McpServerProject,
+): McpServerResponse {
 	return {
 		id: server.id,
 		projectId: server.projectId,
@@ -39,6 +42,10 @@ function toResponse(server: McpServerRecord, project: McpServerProject): McpServ
 		slug: server.slug,
 		description: server.description,
 		draftVersionId: server.draftVersionId,
+		status: server.publishedVersionId ? 'published' : 'unpublished',
+		hasPendingChanges:
+			server.publishedVersionId === null || server.draftVersionId !== server.publishedVersionId,
+		publishedVersionNumber: server.publishedVersionNumber,
 		createdAt: server.createdAt.toISOString(),
 		updatedAt: server.updatedAt.toISOString(),
 	};
@@ -282,7 +289,7 @@ export class McpServersService {
 
 	private async toResponses(servers: McpServerRecord[]): Promise<McpServerResponse[]> {
 		const rows = await this.servers.withProjects(servers);
-		return rows.map(({ server, project }) => toResponse(server, project));
+		return rows.map(({ server, project }) => toMcpServerResponse(server, project));
 	}
 
 	/**
@@ -305,7 +312,7 @@ export class McpServersService {
 		return rows.map(({ server, project }) => {
 			const readable = canRead(server.projectId);
 			return {
-				...toResponse(server, project),
+				...toMcpServerResponse(server, project),
 				toolCount: readable ? (toolCounts.get(server.versionId) ?? 0) : null,
 				connectionCount: readable ? (connectionCounts.get(server.id) ?? 0) : null,
 			};

@@ -37,6 +37,7 @@ export class McpServersModule implements ModuleInterface {
 			'./controllers/mcp-servers-settings.controller.js'
 		);
 		await import('./controllers/mcp-server-tools.controller.js');
+		await import('./controllers/mcp-server-publish.controller.js');
 		await import('./controllers/mcp-server-share.controller.js');
 		await import('./controllers/mcp-server-access.controller.js');
 		await import('./controllers/mcp-server-tool-calls.controller.js');

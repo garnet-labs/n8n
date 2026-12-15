@@ -7447,6 +7447,19 @@ describe('TelemetryEventRelay', () => {
 			);
 		});
 
+		it('should track on `oidc-trusted-source-sync-failed` event', () => {
+			eventService.emit('oidc-trusted-source-sync-failed', {
+				reason: 'discovery_failed',
+				hadSource: true,
+				loginEnabled: null,
+			});
+
+			expect(telemetry.track).toHaveBeenCalledWith(
+				TELEMETRY_EVENT.TRUSTED_SOURCES.OIDC_TRUSTED_SOURCE_SYNC_FAILED,
+				{ reason: 'discovery_failed', had_source: true, login_enabled: null },
+			);
+		});
+
 		it('never sends the issuer of a trusted source', () => {
 			eventService.emit('trusted-source-created', { user, sourceId: 'source-1', issuer, facets });
 			eventService.emit('trusted-source-updated', { user, sourceId: 'source-1', issuer, facets });
@@ -7699,6 +7712,35 @@ describe('TelemetryEventRelay', () => {
 					user_id: 'user-1',
 					server_age_seconds: 3600,
 					tool_count: 4,
+					source: 'ui',
+					thread_id: undefined,
+				},
+			);
+		});
+
+		it('tracks server publish with version number, capability counts, and first publish flag', () => {
+			mcpEventService.emit('mcp-server-published', {
+				serverId: 'server-1',
+				projectId: 'p-1',
+				userId: 'user-1',
+				versionId: 'version-4',
+				versionNumber: 4,
+				capabilityCount: 5,
+				changedCapabilityCount: 2,
+				isFirstPublish: false,
+				source: 'ui',
+			});
+
+			expect(telemetry.track).toHaveBeenCalledExactlyOnceWith(
+				TELEMETRY_EVENT.CUSTOM_MCP_SERVERS.USER_PUBLISHED_CUSTOM_MCP_SERVER,
+				{
+					server_id: 'server-1',
+					project_id: 'p-1',
+					user_id: 'user-1',
+					version_number: 4,
+					capability_count: 5,
+					changed_capability_count: 2,
+					first_publish: false,
 					source: 'ui',
 					thread_id: undefined,
 				},

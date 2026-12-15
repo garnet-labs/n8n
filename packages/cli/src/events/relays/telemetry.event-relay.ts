@@ -441,6 +441,7 @@ export class TelemetryEventRelay extends EventRelay {
 			'trusted-source-deleted': (event) => this.trustedSourceDeleted(event),
 			'trusted-source-healthy': (event) => this.trustedSourceHealthy(event),
 			'trusted-source-first-authenticated': (event) => this.trustedSourceFirstAuthenticated(event),
+			'oidc-trusted-source-sync-failed': (event) => this.oidcTrustedSourceSyncFailed(event),
 			'app-created': (event) => this.appCreated(event),
 			'app-deleted': (event) => this.appDeleted(event),
 			'app-published': (event) => this.appPublished(event),
@@ -456,6 +457,7 @@ export class TelemetryEventRelay extends EventRelay {
 			'mcp-server-updated': (event) => this.mcpServerUpdated(event),
 			'mcp-server-url-changed': (event) => this.mcpServerUrlChanged(event),
 			'mcp-server-deleted': (event) => this.mcpServerDeleted(event),
+			'mcp-server-published': (event) => this.mcpServerPublished(event),
 			'mcp-server-tool-added': (event) => this.mcpServerToolAdded(event),
 			'mcp-server-tool-updated': (event) => this.mcpServerToolUpdated(event),
 			'mcp-server-tool-removed': (event) => this.mcpServerToolRemoved(event),
@@ -765,6 +767,30 @@ export class TelemetryEventRelay extends EventRelay {
 			user_id: userId,
 			server_age_seconds: serverAgeSeconds,
 			tool_count: toolCount,
+			source,
+			thread_id: threadId,
+		});
+	}
+
+	private mcpServerPublished({
+		serverId,
+		projectId,
+		userId,
+		versionNumber,
+		capabilityCount,
+		changedCapabilityCount,
+		isFirstPublish,
+		source,
+		threadId,
+	}: RelayEventMap['mcp-server-published']) {
+		this.telemetry.track(TELEMETRY_EVENT.CUSTOM_MCP_SERVERS.USER_PUBLISHED_CUSTOM_MCP_SERVER, {
+			server_id: serverId,
+			project_id: projectId,
+			user_id: userId,
+			version_number: versionNumber,
+			capability_count: capabilityCount,
+			changed_capability_count: changedCapabilityCount,
+			first_publish: isFirstPublish,
 			source,
 			thread_id: threadId,
 		});
@@ -1263,6 +1289,18 @@ export class TelemetryEventRelay extends EventRelay {
 				surface,
 			},
 		);
+	}
+
+	private oidcTrustedSourceSyncFailed({
+		reason,
+		hadSource,
+		loginEnabled,
+	}: RelayEventMap['oidc-trusted-source-sync-failed']) {
+		this.telemetry.track(TELEMETRY_EVENT.TRUSTED_SOURCES.OIDC_TRUSTED_SOURCE_SYNC_FAILED, {
+			reason,
+			had_source: hadSource,
+			login_enabled: loginEnabled,
+		});
 	}
 
 	// #endregion

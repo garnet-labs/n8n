@@ -209,6 +209,20 @@ export class AgentToolAdapter extends AgentToolPort {
 			: { ...settled, sessionId: threadId, finished };
 	}
 
+	async liveVersions(projectId: string, agentIds: string[]): Promise<Map<string, string>> {
+		if (agentIds.length === 0 || !this.agentsEnabled()) return new Map();
+		const { agents } = await agentServices();
+		const wanted = new Set(agentIds);
+		const projectAgents = await agents.findByProjectId(projectId);
+		const versions = new Map<string, string>();
+		for (const agent of projectAgents) {
+			if (wanted.has(agent.id) && !agent.isArchived && agent.activeVersionId) {
+				versions.set(agent.id, agent.activeVersionId);
+			}
+		}
+		return versions;
+	}
+
 	private async ownsSession(
 		services: RunServices,
 		session: { sessionId: string; projectId: string; agentId: string; resourceId: string },

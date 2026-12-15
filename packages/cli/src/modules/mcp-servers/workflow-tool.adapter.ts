@@ -240,6 +240,24 @@ export class WorkflowToolAdapter extends WorkflowToolPort {
 		};
 	}
 
+	async liveVersions(projectId: string, workflowIds: string[]): Promise<Map<string, string>> {
+		if (workflowIds.length === 0) return new Map();
+		const owned = await this.sharedWorkflowRepository.findOwnedWorkflowIdsByProjects([projectId]);
+		const wanted = new Set(workflowIds);
+		const ids = owned.filter((id) => wanted.has(id));
+		if (ids.length === 0) return new Map();
+		const workflows = await this.workflowRepository.findByIds(ids, {
+			fields: ['activeVersionId', 'isArchived'],
+		});
+		const versions = new Map<string, string>();
+		for (const workflow of workflows) {
+			if (!workflow.isArchived && workflow.activeVersionId) {
+				versions.set(workflow.id, workflow.activeVersionId);
+			}
+		}
+		return versions;
+	}
+
 	private async classifyRefusal(
 		projectId: string,
 		workflowId: string,

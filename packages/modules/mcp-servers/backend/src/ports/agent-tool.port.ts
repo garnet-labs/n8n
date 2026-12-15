@@ -71,4 +71,10 @@ export abstract class AgentToolPort {
 		caller: AgentToolCaller,
 		options: AgentToolRunOptions,
 	): Promise<AgentToolRunResult>;
+
+	/**
+	 * The live published version id (`activeVersionId`) of each requested agent owned by the
+	 * project. Archived, unpublished, or inaccessible agents are left out.
+	 */
+	abstract liveVersions(projectId: string, agentIds: string[]): Promise<Map<string, string>>;
 }

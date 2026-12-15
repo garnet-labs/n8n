@@ -15,6 +15,11 @@ export function isCustomMcpServersEnabled() {
 	);
 }
 
+/** Whether the draft, preview, and publish flow is enabled for custom MCP servers. */
+export function isMcpServerPreviewAndPublishEnabled() {
+	return useSettingsStore().moduleSettings['mcp-servers']?.previewAndPublish === true;
+}
+
 /** Reads reactive state, so call it in a `computed`. */
 export function getMcpServerPermissions(projectId: string) {
 	const permissions = capabilityRegistry.use(capabilities.projectPermissions);
@@ -27,6 +32,7 @@ export function getMcpServerPermissions(projectId: string) {
 		canRead: Boolean(mcpServer?.read),
 		canCreate: writable && Boolean(mcpServer?.create),
 		canUpdate: writable && Boolean(mcpServer?.update),
+		canPublish: writable && Boolean(mcpServer?.publish),
 		canDelete: writable && Boolean(mcpServer?.delete),
 		canCreateWorkflow: writable && Boolean(resources.workflow?.create),
 		canCreateAgent: writable && Boolean(resources.agent?.create),
