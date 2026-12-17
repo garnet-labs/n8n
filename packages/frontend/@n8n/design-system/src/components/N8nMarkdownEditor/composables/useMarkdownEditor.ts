@@ -23,6 +23,7 @@ import {
 	pasteMarkdown,
 	setEditorContent,
 } from '../markdownEditorUtils';
+import { encodeMarkdownText } from '../encodeMarkdownText';
 
 type EditorProps = NonNullable<N8nMarkdownEditorProps['editorProps']>;
 type EditorAttributes = EditorProps['attributes'];
@@ -70,6 +71,7 @@ export const useMarkdownEditor = (
 				gfm: true,
 				breaks: false,
 			},
+			encodeText: encodeMarkdownText,
 		}),
 	];
 
